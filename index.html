@@ -132,11 +132,6 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .leaflet-container{font-family:var(--font);background:var(--paper)}
 .leaflet-top,.leaflet-bottom{z-index:450}
 @media (max-width:768px){.leaflet-control-zoom{display:none}}
-.locate-ctl button{
-  display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;
-  border:0;border-radius:3px;background:#fff;color:#222A40;
-}
-.locate-ctl button:hover{background:#f4f4f4}
 .mask-shape{fill:var(--map-mask);fill-opacity:var(--mask-alpha);stroke:none;filter:blur(var(--mask-feather))}
 .border-shape{fill:none;stroke:var(--gold);stroke-width:1.5;stroke-opacity:.8}
 
@@ -825,26 +820,20 @@ const METRICS = [
 const map = L.map("map", {center:[S.center.lat, S.center.lng], zoom:S.zoom, zoomControl:false, minZoom:11});
 L.control.zoom({position:"topleft"}).addTo(map);
 
-/* המיקום שלי: נקודת GPS על המפה, רק אחרי לחיצה ואישור בדפדפן. המיקום לא נשמר ולא נשלח */
-const meLayer = L.layerGroup().addTo(map);
-const LocateControl = L.Control.extend({options:{position:"topleft"}, onAdd(){
-  const box = L.DomUtil.create("div", "leaflet-bar locate-ctl");
-  const b = L.DomUtil.create("button", "", box);
-  b.type = "button"; b.title = "המיקום שלי"; b.setAttribute("aria-label", "המיקום שלי");
-  b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>';
-  L.DomEvent.disableClickPropagation(box);
-  L.DomEvent.on(b, "click", () => map.locate({enableHighAccuracy:true, timeout:10000, maximumAge:30000}));
-  return box;
-}});
-new LocateControl().addTo(map);
+/* נקודת GPS קבועה של הגולש: מופיעה ומתעדכנת לבד אחרי אישור בדפדפן, בלי להזיז את המפה.
+   בלי אישור פשוט אין נקודה. המיקום לא נשמר ולא נשלח */
+map.createPane("me").style.zIndex = 650;
+map.getPane("me").style.pointerEvents = "none";
+let meDot = null, meRing = null;
 map.on("locationfound", e => {
-  meLayer.clearLayers();
-  L.circle(e.latlng, {radius:e.accuracy, color:"#2F7DE1", weight:1, fillOpacity:.12, interactive:false}).addTo(meLayer);
-  L.circleMarker(e.latlng, {radius:8, color:"#fff", weight:3, fillColor:"#2F7DE1", fillOpacity:1})
-    .bindTooltip("אתם כאן").addTo(meLayer);
-  map.setView(e.latlng, Math.max(map.getZoom(), 15));
+  if(!meDot){
+    meRing = L.circle(e.latlng, {pane:"me", radius:e.accuracy, color:"#2F7DE1", weight:1, fillOpacity:.10, interactive:false}).addTo(map);
+    meDot  = L.circleMarker(e.latlng, {pane:"me", radius:8, color:"#fff", weight:3, fillColor:"#2F7DE1", fillOpacity:1, interactive:false}).addTo(map);
+  }
+  meRing.setLatLng(e.latlng).setRadius(e.accuracy);
+  meDot.setLatLng(e.latlng);
 });
-map.on("locationerror", e => toast(e.code === 1 ? "אין הרשאה למיקום. אפשר לאשר אותה בהגדרות הדפדפן" : "לא הצלחנו לאתר את המיקום"));
+map.locate({watch:true, setView:false, enableHighAccuracy:true, maximumAge:10000});
 
 /* Esri World Light Gray — ללא מפתח API.
    שים לב לסדר {z}/{y}/{x}, שהוא הפוך מהמקובל, ואין {s} ואין {r}.
