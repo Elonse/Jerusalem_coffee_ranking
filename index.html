@@ -850,7 +850,14 @@ watchMe();
 
 /* כפתור "המיקום שלי": מחזיר את המפה לנקודה בזום של רחובות. אם אין עדיין מיקום, מבקש שוב ואז קופץ */
 let goToMe = false;
-const showMe = () => map.setView(meDot.getLatLng(), 17);
+const showMe = () => {
+  const to = meDot.getLatLng();
+  if(matchMedia("(prefers-reduced-motion:reduce)").matches){ map.setView(to, 17, {animate:false}); return; }
+  /* טיסה רציפה: ככל שרחוקים יותר, מעט ארוכה יותר (1.6 עד 2.8 שניות) */
+  const km = map.getCenter().distanceTo(to) / 1000;
+  const sec = Math.min(2.8, 1.6 + km * .15 + Math.abs(17 - map.getZoom()) * .1);
+  map.flyTo(to, 17, {duration:sec, easeLinearity:.2});
+};
 map.on("locationfound", () => { if(goToMe){ goToMe = false; showMe(); } });
 map.on("locationerror", e => {
   if(!goToMe) return;
