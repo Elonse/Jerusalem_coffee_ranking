@@ -730,8 +730,15 @@ async function loadCafes(saved){
         console.warn("Google Sheets: בגיליון פחות ביקורים מאשר בנתונים השמורים");
         return saved;
       }
-      const ids = new Map(saved.map(c => [c.id, c.placeId]));
-      cafes.forEach(c => { c.placeId = c.placeId || ids.get(c.id) || null; });
+      /* מקום שאומת מול גוגל מפות: אם בגיליון אין לו place_id, משלימים אותו ואת המיקום המדויק.
+         אם המיקום בגיליון רחוק ב-200 מטר ויותר, סימן ששונה בכוונה, והגיליון קובע */
+      const known = new Map(saved.map(c => [c.id, c]));
+      cafes.forEach(c => {
+        const k = known.get(c.id);
+        if(c.placeId || !k || !k.placeId) return;
+        if(Math.hypot((c.lat - k.lat) * 111000, (c.lng - k.lng) * 94400) >= 200) return;
+        c.placeId = k.placeId; c.lat = k.lat; c.lng = k.lng;
+      });
       return cafes;
     }catch(err){ console.warn("Google Sheets:", err.message); }
     finally{ clearTimeout(timer); }
